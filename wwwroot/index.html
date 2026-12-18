@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Кав'ярня</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4ece4; color: #3b2a20; margin: 0; padding: 20px; }
+    h1 { text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; }
+    section { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+    h2 { margin-top: 0; font-size: 18px; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; gap: 8px; }
+    .count { display: inline-block; min-width: 22px; text-align: center; }
+    button { background: #7b4a2d; color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+    button:hover { background: #9a5e3a; }
+    input[type=text], input[type=number] { padding: 6px; border: 1px solid #bbb; border-radius: 6px; }
+    .message { max-width: 1100px; margin: 0 auto 16px; padding: 10px; border-radius: 8px; min-height: 20px; }
+    .message.ok { background: #d9f2dc; }
+    .message.error { background: #f8d7da; }
+    .empty { color: #888; }
+    .field { margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <h1>☕ Кав'ярня</h1>
+  <div id="message" class="message"></div>
+
+  <div class="grid">
+    <section>
+      <h2>Нове замовлення</h2>
+      <div id="menu"></div>
+      <div class="field">
+        <input type="text" id="customerName" placeholder="Ім'я клієнта">
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="takeaway" checked> З собою</label>
+      </div>
+      <button id="createBtn">Створити замовлення</button>
+    </section>
+
+    <section>
+      <h2>Черга замовлень</h2>
+      <div id="queue"></div>
+      <div class="field"><button id="nextBtn">Приготувати наступне</button></div>
+    </section>
+
+    <section>
+      <h2>Готові до оплати</h2>
+      <div id="ready"></div>
+    </section>
+
+    <section>
+      <h2>Підсумок</h2>
+      <div id="stats"></div>
+    </section>
+  </div>
+
+  <script>
+    const counts = {};
+    const messageBox = document.getElementById('message');
+    const customerInput = document.getElementById('customerName');
+    const takeawayBox = document.getElementById('takeaway');
+
+    function showMessage(text, isError) {
+      messageBox.textContent = text;
+      messageBox.className = 'message ' + (isError ? 'error' : 'ok');
+    }
+
+    async function api(url, method = 'GET', body = null) {
+      try {
+        const response = await fetch(url, {
+          method: method,
+          headers: body ? { 'Content-Type': 'application/json' } : {},
+          body: body ? JSON.stringify(body) : null
+        });
+        let data = null;
+        try { data = await response.json(); } catch (e) { }
+        if (!response.ok) {
+          throw new Error((data && data.error) || 'Помилка сервера (' + response.status + ')');
+        }
+        return data;
+      } catch (e) {
+        const text = (e instanceof TypeError) ? 'Немає зв’язку із сервером.' : e.message;
+        showMessage(text, true);
+        return null;
+      }
+    }
+
+    function makeButton(text, handler) {
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.addEventListener('click', handler);
+      return b;
+    }
+
+    function fillList(container, lines, emptyText) {
+      container.innerHTML = '';
+      if (lines.length === 0) {
+        const p = document.createElement('div');
+        p.className = 'empty';
+        p.textContent = emptyText;
+        container.appendChild(p);
+        return;
+      }
+      lines.forEach(line => container.appendChild(line));
+    }
+
+    async function loadMenu() {
+      const items = await api('/api/menu');
+      if (!items) return;
+      const box = document.getElementById('menu');
+      box.innerHTML = '';
+      items.forEach(item => {
+        counts[item.name] = 0;
+        const row = document.createElement('div');
+        row.className = 'row';
+
+        const label = document.createElement('span');
+        label.textContent = item.name + ' — ' + item.price + ' грн (' + item.category + ')';
+
+        const num = document.createElement('span');
+        num.className = 'count';
+        num.textContent = '0';
+
+        const change = delta => {
+          counts[item.name] = Math.max(0, counts[item.name] + delta);
+          num.textContent = counts[item.name];
+        };
+
+        const controls = document.createElement('span');
+        controls.append(makeButton('−', () => change(-1)), num, makeButton('+', () => change(1)));
+
+        row.append(label, controls);
+        box.appendChild(row);
+      });
+    }
+
+    function resetCounts() {
+      Object.keys(counts).forEach(k => counts[k] = 0);
+      document.querySelectorAll('.count').forEach(c => c.textContent = '0');
+    }
+
+    async function createOrder() {
+      const name = customerInput.value.trim();
+      const items = [];
+      Object.entries(counts).forEach(([n, c]) => {
+        for (let i = 0; i < c; i++) items.push(n);
+      });
+
+      if (!name) { showMessage('Введіть ім’я клієнта.', true); return; }
+      if (items.length === 0) { showMessage('Оберіть хоча б одну позицію.', true); return; }
+
+      const data = await api('/api/orders', 'POST', {
+        customerName: name,
+        items: items,
+        isTakeaway: takeawayBox.checked
+      });
+      if (data) {
+        showMessage(data.message, false);
+        resetCounts();
+      }
+      refreshAll();
+    }
+
+    async function loadQueue() {
+      const orders = await api('/api/queue');
+      if (!orders) return;
+      const lines = orders.map(o => {
+        const div = document.createElement('div');
+        div.className = 'row';
+        div.textContent = '#' + o.id + ': ' + o.customer + ' → ' + o.items.join(', ');
+        return div;
+      });
+      fillList(document.getElementById('queue'), lines, 'Черга порожня.');
+    }
+
+    async function prepareNext() {
+      const data = await api('/api/orders/next', 'POST');
+      if (data) {
+        showMessage('Замовлення #' + data.id + ' готове. Готував: ' + data.barista +
+          '. До сплати: ' + data.finalSum + ' грн.', false);
+      }
+      refreshAll();
+    }
+
+    async function loadReady() {
+      const orders = await api('/api/orders/ready');
+      if (!orders) return;
+      const lines = orders.map(o => {
+        const row = document.createElement('div');
+        row.className = 'row';
+
+        const text = document.createElement('span');
+        text.textContent = '#' + o.id + ' ' + o.customer + ': ' + o.finalSum + ' грн' +
+          (o.discount > 0 ? ' (знижка ' + o.discount + ')' : '');
+
+        const cash = document.createElement('input');
+        cash.type = 'number';
+        cash.min = '0';
+        cash.value = o.finalSum;
+        cash.style.width = '70px';
+
+        const pay = makeButton('Оплатити', async () => {
+          const data = await api('/api/orders/' + o.id + '/pay', 'POST', { cash: Number(cash.value) });
+          if (data) showMessage(data.message, false);
+          refreshAll();
+        });
+
+        const controls = document.createElement('span');
+        controls.append(cash, ' ', pay);
+        row.append(text, controls);
+        return row;
+      });
+      fillList(document.getElementById('ready'), lines, 'Немає замовлень до оплати.');
+    }
+
+    async function loadStats() {
+      const s = await api('/api/stats');
+      if (!s) return;
+      const lines = [
+        'Оплачено замовлень: ' + s.completedOrders,
+        'Відхилено замовлень: ' + s.rejectedOrders,
+        'У черзі: ' + s.pendingOrders,
+        'Виручка: ' + s.totalRevenue + ' грн'
+      ].map(t => {
+        const div = document.createElement('div');
+        div.textContent = t;
+        return div;
+      });
+      fillList(document.getElementById('stats'), lines, '');
+    }
+
+    function refreshAll() {
+      loadQueue();
+      loadReady();
+      loadStats();
+    }
+
+    document.getElementById('createBtn').addEventListener('click', createOrder);
+    document.getElementById('nextBtn').addEventListener('click', prepareNext);
+
+    loadMenu();
+    refreshAll();
+  </script>
+</body>
+</html>

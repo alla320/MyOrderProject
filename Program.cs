@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Dependency Injection: ті самі сервіси, що й у лабі 3
 builder.Services.AddSingleton<IAppLogger>(new FileLogger("log.txt"));
 builder.Services.AddSingleton<IMenuRepository>(sp =>
     new FileMenuRepository("menu.txt", sp.GetRequiredService<IAppLogger>()));
@@ -14,7 +13,6 @@ builder.Services.AddSingleton<CoffeeShop>();
 var app = builder.Build();
 IAppLogger logger = app.Services.GetRequiredService<IAppLogger>();
 
-// Створюємо кав'ярню одразу, щоб помилку меню побачити на старті
 try
 {
     app.Services.GetRequiredService<CoffeeShop>();
@@ -26,7 +24,6 @@ catch (MenuLoadException ex)
     return;
 }
 
-// Будь-яка необроблена помилка: пишемо в лог і віддаємо JSON
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 {
     Exception ex = context.Features.Get<IExceptionHandlerFeature>()?.Error;
@@ -35,11 +32,10 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     await context.Response.WriteAsJsonAsync(new { error = "Внутрішня помилка сервера." });
 }));
 
-app.UseDefaultFiles();   // віддає wwwroot/index.html
+app.UseDefaultFiles();   
 app.UseStaticFiles();
 
-// Стан сервера: клієнти, лічильники, приготовані замовлення
-object gate = new object();   // CoffeeShop не потокобезпечний, тому запити йдуть по черзі
+object gate = new object();  
 Dictionary<string, Customer> customers = new Dictionary<string, Customer>(StringComparer.OrdinalIgnoreCase);
 Dictionary<int, Order> prepared = new Dictionary<int, Order>();
 int nextCustomerId = 1;
@@ -57,7 +53,6 @@ static object ToDto(Order o) => new
     isPaid = o.IsPaid
 };
 
-// GET /api/menu: меню
 app.MapGet("/api/menu", (CoffeeShop shop) =>
 {
     lock (gate)
@@ -66,7 +61,6 @@ app.MapGet("/api/menu", (CoffeeShop shop) =>
     }
 });
 
-// POST /api/orders: створити замовлення
 app.MapPost("/api/orders", (OrderRequest req, CoffeeShop shop) =>
 {
     if (req == null  string.IsNullOrWhiteSpace(req.CustomerName))
@@ -95,7 +89,6 @@ app.MapPost("/api/orders", (OrderRequest req, CoffeeShop shop) =>
     }
 });
 
-// GET /api/queue: черга замовлень
 app.MapGet("/api/queue", (CoffeeShop shop) =>
 {
     lock (gate)
@@ -106,7 +99,6 @@ app.MapGet("/api/queue", (CoffeeShop shop) =>
     }
 });
 
-// POST /api/orders/next: приготувати наступне
 app.MapPost("/api/orders/next", (CoffeeShop shop) =>
 {
     lock (gate)
@@ -119,7 +111,6 @@ app.MapPost("/api/orders/next", (CoffeeShop shop) =>
         return Results.Ok(ToDto(order));
     }
 });
-// GET /api/orders/ready: приготовані, але неоплачені
 app.MapGet("/api/orders/ready", () =>
 {
     lock (gate)
@@ -128,7 +119,6 @@ app.MapGet("/api/orders/ready", () =>
     }
 });
 
-// POST /api/orders/{id}/pay: оплата
 app.MapPost("/api/orders/{id:int}/pay", (int id, PayRequest req, CoffeeShop shop) =>
 {
     lock (gate)
@@ -149,7 +139,6 @@ app.MapPost("/api/orders/{id:int}/pay", (int id, PayRequest req, CoffeeShop shop
     }
 });
 
-// GET /api/stats: підсумок
 app.MapGet("/api/stats", (CoffeeShop shop) =>
 {
     lock (gate)
@@ -166,6 +155,5 @@ app.MapGet("/api/stats", (CoffeeShop shop) =>
 
 app.Run();
 
-// Тіла запитів, які надсилає сторінка
 record OrderRequest(string CustomerName, List<string> Items, bool IsTakeaway = true);
 record PayRequest(int Cash);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 public class CoffeeShop
 {
@@ -142,7 +143,11 @@ public class CoffeeShop
         Order next = _ordersQueue.Peek();
         Console.WriteLine($"Наступне на приготування: #{next.Id} ({next.Customer.Name})");
     }
-
+    
+    public IReadOnlyList<Order> GetPendingOrders()
+    {
+        return _ordersQueue.ToList();
+    }
   
     public int CalculateSum(Order order)
     {
