@@ -7,15 +7,45 @@ class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-        List<MenuItem> menu = new List<MenuItem>
-        {
-            new MenuItem("Лате", 55),
-            new MenuItem("Еспресо", 35),
-            new MenuItem("Капучино", 50),
-            new MenuItem("Круасан", 45)
-        };
+        ServiceCollection services = new ServiceCollection();
+        services.AddSingleton<IAppLogger>(new FileLogger("log.txt"));
+        services.AddSingleton<IMenuRepository>(sp =>
+            new FileMenuRepository("menu.txt", sp.GetRequiredService<IAppLogger>()));
+        services.AddSingleton<IReceiptStorage>(sp =>
+            new FileReceiptStorage("receipts.txt", sp.GetRequiredService<IAppLogger>()));
+        services.AddSingleton<IDiscountPolicy, RegularCustomerDiscount>();
+        services.AddSingleton<CoffeeShop>();
 
-        CoffeeShop shop = new CoffeeShop(menu);
+        using (ServiceProvider provider = services.BuildServiceProvider())
+        {
+            IAppLogger logger = provider.GetRequiredService<IAppLogger>();
+            logger.Info("Програму запущено.");
+
+            try
+            {
+                CoffeeShop shop = provider.GetRequiredService<CoffeeShop>();
+                Run(shop);
+            }
+            catch (MenuLoadException ex)
+            {
+                logger.Error("Критична помилка меню", ex);
+                Console.WriteLine($"[ПОМИЛКА] {ex.Message} Перевірте файл menu.txt.");
+            }
+            catch (Exception ex)
+            {
+                logger.Error("Неочікувана помилка", ex);
+                Console.WriteLine($"[ПОМИЛКА] Неочікувана помилка: {ex.Message}");
+            }
+            finally
+            {
+                logger.Info("Програму завершено.");
+            }
+        }
+    }
+
+static void Run(CoffeeShop shop)
+{ 
+        shop.ShowMenu();
 
         Customer irina = new Customer(1, "Ірина");
         Customer hater = new Customer(2, "Хейтер");

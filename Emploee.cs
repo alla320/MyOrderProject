@@ -16,7 +16,7 @@ public abstract class Employee : Person
     {
         return $"{Position}: {Name}";
     }
-}
+
  public override string GetInfo()
     {
         return GetBadge();

@@ -8,3 +8,8 @@
   </PropertyGroup>
 
 </Project>
+<ItemGroup>
+  <None Update="menu.txt">
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+</ItemGroup>

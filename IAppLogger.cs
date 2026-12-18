@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 
-// Інтерфейс логера: решта коду залежить від нього, а не від конкретного класу
 public interface IAppLogger
 {
     void Info(string message);
@@ -9,7 +8,6 @@ public interface IAppLogger
     void Error(string message, Exception ex = null);
 }
 
-// Пише лог у файл
 public class FileLogger : IAppLogger
 {
     private readonly string _path;
@@ -40,13 +38,11 @@ public class FileLogger : IAppLogger
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
-            // Помилка логера не повинна зупиняти програму
             Console.WriteLine($"[!] Не вдалося записати лог: {ex.Message}");
         }
     }
 }
 
-// Логер-«пустушка» (для тестів)
 public class NullLogger : IAppLogger
 {
     public void Info(string message) { }

@@ -7,6 +7,10 @@ public class CoffeeShop
     private readonly Queue<Order> _ordersQueue = new Queue<Order>();
     private readonly HashSet<string> _bannedNames;
     private readonly List<Employee> _employees;
+    
+    private readonly IDiscountPolicy _discountPolicy;
+    private readonly IReceiptStorage _receiptStorage;
+    private readonly IAppLogger _logger;
 
     public IReadOnlyList<MenuItem> Menu => _menu;
     public IReadOnlyList<Employee> Employees => _employees;
@@ -16,20 +20,29 @@ public class CoffeeShop
     public int CompletedOrders { get; private set; }
     public int RejectedOrders { get; private set; }
 
-    private int baristaIndex = 0;   
+    private int baristaIndex;   
 
-    public CoffeeShop(List<MenuItem> menu)
+     public CoffeeShop(
+        IMenuRepository menuRepository,
+        IDiscountPolicy discountPolicy,
+        IReceiptStorage receiptStorage,
+        IAppLogger logger)
     {
-        _menu = new List<MenuItem>(menu);
+        if (menuRepository == null) throw new ArgumentNullException(nameof(menuRepository));
+        _discountPolicy = discountPolicy ?? throw new ArgumentNullException(nameof(discountPolicy));
+        _receiptStorage = receiptStorage ?? throw new ArgumentNullException(nameof(receiptStorage));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+        _menu = menuRepository.Load();
 
         _bannedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Хейтер" };
         _employees = new List<Employee>
         {
-            new Employee("Армян", "Бариста"),
-            new Employee("Саша", "Бариста")
+            new Barista("Влад"),
+            new Barista("Саша")
         };
+        _logger.Info("Кав'ярню відкрито.");
     }
-
    
     public MenuItem FindMenuItem(string name)
     {
@@ -54,22 +67,27 @@ public class CoffeeShop
     public void BanCustomer(string name)
     {
         _bannedNames.Add(name);
+        _logger.Info($"Клієнта {name} додано до чорного списку.");
         Console.WriteLine($"[БАН] Клієнта {name} додано до чорного списку.");
     }
 
     public void UnbanCustomer(string name)
     {
         _bannedNames.Remove(name);
+         _logger.Info($"Клієнта {name} прибрано з чорного списку.");
         Console.WriteLine($"[РОЗБАН] Клієнта {name} прибрано з чорного списку.");
     }
 
  
     public bool AddOrder(Order order)
     {
-       
+         if (order == null)
+            throw new ArgumentNullException(nameof(order));
+
         if (IsBanned(order.Customer))
         {
-            Console.WriteLine($"[БАН] Клієнта {order.Customer.Name} забанено! Замовлення #{order.Id} відхилено.");
+            Console.WriteLine($"[БАН] Клієнта {order.Customer.Name} забанено! Замовлення #{order.Id} відхилено.");\
+            _logger.Warning($"Замовлення #{order.Id} відхилено: клієнт {order.Customer.Name} у бані.");
             RejectedOrders++;
             return false;
         }
@@ -78,6 +96,7 @@ public class CoffeeShop
         if (order.Items.Count == 0)
         {
             Console.WriteLine($"[ПОМИЛКА] Замовлення #{order.Id} порожнє.");
+            _logger.Warning($"Замовлення #{order.Id} відхилено: порожнє.");
             RejectedOrders++;
             return false;
         }
@@ -94,12 +113,14 @@ public class CoffeeShop
         if (unknown.Count > 0)
         {
             Console.WriteLine($"[ПОМИЛКА] Замовлення #{order.Id}: немає в меню: {string.Join(", ", unknown)}.");
+             _logger.Warning($"Замовлення #{order.Id} відхилено: немає в меню: {string.Join(", ", unknown)}.");
             RejectedOrders++;
             return false;
         }
 
         
         -ordersQueue.Enqueue(order);
+        _logger.Info($"Замовлення #{order.Id} прийнято.");
         Console.WriteLine($"[ПРИЙНЯТО] {order.GetSummary()}");
         return true;
     }
@@ -127,7 +148,10 @@ public class CoffeeShop
         int sum = 0;
         foreach (string itemName in order.Items)
         {
-            sum += FindMenuItem(itemName).Price;
+            MenuItem item = FindMenuItem(itemName);
+            if (item == null)
+                throw new InvalidOrderException($"Позиції '{itemName}' немає в меню.");
+            sum += item.Price;
         }
         return sum;
     }
@@ -135,11 +159,10 @@ public class CoffeeShop
     
     public int CalculateDiscount(Order order, int sum)
     {
-        if (order.Customer.IsRegular())
+        
         {
-            return sum * 10 / 100;
+            return _discountPolicy.Calculate(order.Customer, sum);
         }
-        return 0;
     }
 
     
@@ -160,13 +183,21 @@ public class CoffeeShop
         }
         Order current = _ordersQueue.Dequeue();
     
-        
+        try
+        { 
         int total = CalculateSum(current);
         current.ApplyPricing(total, CalculateDiscount(current, total));
-        
+        }
+         catch (InvalidOrderException ex)
+        {
+            _logger.Error($"Не вдалося приготувати замовлення #{current.Id}", ex);
+            Console.WriteLine($"[ПОМИЛКА] {ex.Message}");
+            return null;
+        }
         Employee barista = GetNextBarista();
-        barista.OrdersDone++;
-        current.BaristaName = barista.Name;
+        barista.RegisterDone();
+        current.AssignBarista(barista.Name);
+        _logger.Info($"Замовлення #{current.Id} приготував {barista.Name}.");
         PrintReceipt(current);
         return current;
     }
@@ -199,11 +230,13 @@ public class CoffeeShop
         if (order.IsPaid)
         {
             Console.WriteLine($"[ОПЛАТА] Замовлення #{order.Id} уже оплачено.");
+            _logger.Warning($"Повторна оплата замовлення #{order.Id}.");
             return false;
         }
         if (cash < order.FinalSum)
         {
             Console.WriteLine($"[ОПЛАТА] Недостатньо коштів: треба {order.FinalSum} грн, внесено {cash} грн.");
+            _logger.Warning($"Замовлення #{order.Id}: недостатньо коштів ({cash} з {order.FinalSum}).");
             return false;
         }
         
@@ -212,6 +245,8 @@ public class CoffeeShop
         CompletedOrders++;
     
         order.Customer.RegisterPurchase(order.FinalSum);
+        _receiptStorage.Save(order);  
+        _logger.Info($"Замовлення #{order.Id} оплачено: {order.FinalSum} грн.");
         Console.WriteLine($"[ОПЛАТА] #{order.Id}: внесено {cash} грн, решта {cash - order.FinalSum} грн. Дякуємо!");
         return true;
     }
