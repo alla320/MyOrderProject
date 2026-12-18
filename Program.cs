@@ -9,10 +9,10 @@ class Program
 
         List<MenuItem> menu = new List<MenuItem>
         {
-            new MenuItem("Лате", 55, "Кава"),
-            new MenuItem("Еспресо", 35, "Кава"),
-            new MenuItem("Капучино", 50, "Кава"),
-            new MenuItem("Круасан", 45, "Випічка")
+            new MenuItem("Лате", 55),
+            new MenuItem("Еспресо", 35),
+            new MenuItem("Капучино", 50),
+            new MenuItem("Круасан", 45)
         };
 
         CoffeeShop shop = new CoffeeShop(menu);

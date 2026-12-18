@@ -3,24 +3,27 @@ using System.Collections.Generic;
 
 public class CoffeeShop
 {
-    public List<MenuItem> Menu { get; set; }
-    public Queue<Order> OrdersQueue { get; set; }
-    public HashSet<string> BannedNames { get; set; }
-    public List<Employee> Employees { get; set; }
+    private readonly List<MenuItem> _menu;
+    private readonly Queue<Order> _ordersQueue = new Queue<Order>();
+    private readonly HashSet<string> _bannedNames;
+    private readonly List<Employee> _employees;
 
-    public int TotalRevenue { get; set; }
-    public int CompletedOrders { get; set; }
-    public int RejectedOrders { get; set; }
+    public IReadOnlyList<MenuItem> Menu => _menu;
+    public IReadOnlyList<Employee> Employees => _employees;
+    public int PendingOrders => _ordersQueue.Count;
+
+    public int TotalRevenue { get; private set; }
+    public int CompletedOrders { get; private set; }
+    public int RejectedOrders { get; private set; }
 
     private int baristaIndex = 0;   
 
     public CoffeeShop(List<MenuItem> menu)
     {
-        Menu = menu;
-        OrdersQueue = new Queue<Order>();
-        
-        BannedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Хейтер" };
-        Employees = new List<Employee>
+        _menu = new List<MenuItem>(menu);
+
+        _bannedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Хейтер" };
+        _employees = new List<Employee>
         {
             new Employee("Армян", "Бариста"),
             new Employee("Саша", "Бариста")
@@ -30,40 +33,33 @@ public class CoffeeShop
    
     public MenuItem FindMenuItem(string name)
     {
-        foreach (MenuItem item in Menu)
-        {
-            if (item.Name == name)
-            {
-                return item;
-            }
-        }
-        return null;
+        return _menu.Find(x => x.Name == name);
     }
-
+   
     public void ShowMenu()
     {
         Console.WriteLine("\n=== МЕНЮ ===");
         foreach (MenuItem item in Menu)
         {
-            Console.WriteLine($"  {item.Name,-10} {item.Price,4} грн  ({item.Category})");
+        Console.WriteLine("  " + item.GetDescription());        
         }
     }
 
     
     public bool IsBanned(Customer customer)
     {
-        return BannedNames.Contains(customer.Name);
+        return _bannedNames.Contains(customer.Name);
     }
 
     public void BanCustomer(string name)
     {
-        BannedNames.Add(name);
+        _bannedNames.Add(name);
         Console.WriteLine($"[БАН] Клієнта {name} додано до чорного списку.");
     }
 
     public void UnbanCustomer(string name)
     {
-        BannedNames.Remove(name);
+        _bannedNames.Remove(name);
         Console.WriteLine($"[РОЗБАН] Клієнта {name} прибрано з чорного списку.");
     }
 
@@ -103,7 +99,7 @@ public class CoffeeShop
         }
 
         
-        OrdersQueue.Enqueue(order);
+        -ordersQueue.Enqueue(order);
         Console.WriteLine($"[ПРИЙНЯТО] {order.GetSummary()}");
         return true;
     }
@@ -112,16 +108,16 @@ public class CoffeeShop
     public void ShowQueue()
     {
         Console.WriteLine($"\n=== ЧЕРГА ЗАМОВЛЕНЬ ({OrdersQueue.Count}) ===");
-        if (OrdersQueue.Count == 0)
+        if (_ordersQueue.Count == 0)
         {
             Console.WriteLine("Черга порожня.");
             return;
         }
-        foreach (Order o in OrdersQueue)
+        foreach (Order o in _ordersQueue)
         {
             Console.WriteLine($"#{o.Id}: {o.Customer.Name} -> {string.Join(", ", o.Items)}");
         }
-        Order next = OrdersQueue.Peek();
+        Order next = _ordersQueue.Peek();
         Console.WriteLine($"Наступне на приготування: #{next.Id} ({next.Customer.Name})");
     }
 
@@ -149,7 +145,7 @@ public class CoffeeShop
     
     private Employee GetNextBarista()
     {
-        Employee barista = Employees[baristaIndex % Employees.Count];
+        Employee barista = _employees[baristaIndex % _employees.Count];
         baristaIndex++;
         return barista;
     }
@@ -157,16 +153,16 @@ public class CoffeeShop
 
     public Order PrepareNext()
     {
-        if (OrdersQueue.Count == 0)
+        if (_ordersQueue.Count == 0)
         {
             Console.WriteLine("Черга замовлень порожня.");
             return null;
         }
-        Order current = OrdersQueue.Dequeue();
+        Order current = _ordersQueue.Dequeue();
     
-        current.Total = CalculateSum(current);
-        current.Discount = CalculateDiscount(current, current.Total);
-        current.FinalSum = current.Total - current.Discount;
+        
+        int total = CalculateSum(current);
+        current.ApplyPricing(total, CalculateDiscount(current, total));
         
         Employee barista = GetNextBarista();
         barista.OrdersDone++;
@@ -215,8 +211,7 @@ public class CoffeeShop
         TotalRevenue += order.FinalSum;
         CompletedOrders++;
     
-        order.Customer.OrdersCount++;
-        order.Customer.TotalSpent += order.FinalSum;
+        order.Customer.RegisterPurchase(order.FinalSum);
         Console.WriteLine($"[ОПЛАТА] #{order.Id}: внесено {cash} грн, решта {cash - order.FinalSum} грн. Дякуємо!");
         return true;
     }
@@ -238,7 +233,7 @@ public class CoffeeShop
     public void ShowEmployees()
     {
         Console.WriteLine("\n=== ПРАЦІВНИКИ ===");
-        foreach (Employee e in Employees)
+        foreach (Employee e in _employees)
         {
             Console.WriteLine($"  {e.GetBadge()} - приготував замовлень: {e.OrdersDone}");
         }

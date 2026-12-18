@@ -29,10 +29,22 @@ public class Order
         BaristaName = "-";
     }
 
-    public void ApplyPricing(int total, int discount) { Total = total; Discount = discount; }
-    public void AssignBarista(string name) { BaristaName = name; }
-    public void MarkPaid() { IsPaid = true; }
-    
+    public void ApplyPricing(int total, int discount)
+    {
+        Total = total;
+        Discount = discount;
+    }
+
+    public void AssignBarista(string name)
+    {
+        BaristaName = name;
+    }
+
+    public void MarkPaid()
+    {
+        IsPaid = true;
+    }
+
     public string GetSummary()
     {
         string type = IsTakeaway ? "з собою" : "в закладі";

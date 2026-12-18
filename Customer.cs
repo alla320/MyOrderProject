@@ -1,14 +1,16 @@
-public class Customer
+public class Customer : Person
 {
-    public int Id { get; set; }
-    public string Name { get; set; }
-    public int OrdersCount { get; set; } 
-    public int TotalSpent { get; set; }  
+    public int Id { get; private set; }
+    public int OrdersCount { get; private set; } 
+    public int TotalSpent { get; private set; }  
 
-    public Customer(int id, string name)
+    public Customer(int id, string name) : base(name)
     {
         Id = id;
-        Name = name;
+    }
+    public override string GetInfo()
+    {
+        return GetCardInfo();
     }
 
     public string GetCardInfo()
@@ -20,7 +22,14 @@ public class Customer
     {
         return $"{Name}: замовлень {OrdersCount}, витрачено {TotalSpent} грн";
     }
-
+    
+    public void RegisterPurchase(int amount)  
+    {
+        if (amount < 0)
+            throw new ArgumentException("Сума покупки не може бути від'ємною.");
+        OrdersCount++;
+        TotalSpent += amount;
+    }
 
     public bool IsRegular()
     {
