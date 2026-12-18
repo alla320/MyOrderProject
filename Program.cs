@@ -32,10 +32,10 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     await context.Response.WriteAsJsonAsync(new { error = "Внутрішня помилка сервера." });
 }));
 
-app.UseDefaultFiles();   
+app.UseDefaultFiles();  
 app.UseStaticFiles();
 
-object gate = new object();  
+object gate = new object();   
 Dictionary<string, Customer> customers = new Dictionary<string, Customer>(StringComparer.OrdinalIgnoreCase);
 Dictionary<int, Order> prepared = new Dictionary<int, Order>();
 int nextCustomerId = 1;
@@ -63,9 +63,9 @@ app.MapGet("/api/menu", (CoffeeShop shop) =>
 
 app.MapPost("/api/orders", (OrderRequest req, CoffeeShop shop) =>
 {
-    if (req == null  string.IsNullOrWhiteSpace(req.CustomerName))
+    if (req == null || string.IsNullOrWhiteSpace(req.CustomerName))
         return Results.BadRequest(new { error = "Вкажіть ім'я клієнта." });
-    if (req.Items == null  req.Items.Count == 0)
+    if (req.Items == null || req.Items.Count == 0)
         return Results.BadRequest(new { error = "Оберіть хоча б одну позицію." });
 
     lock (gate)
@@ -111,6 +111,7 @@ app.MapPost("/api/orders/next", (CoffeeShop shop) =>
         return Results.Ok(ToDto(order));
     }
 });
+
 app.MapGet("/api/orders/ready", () =>
 {
     lock (gate)
