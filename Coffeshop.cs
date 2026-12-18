@@ -88,7 +88,7 @@ public class CoffeeShop
 
         if (IsBanned(order.Customer))
         {
-            Console.WriteLine($"[БАН] Клієнта {order.Customer.Name} забанено! Замовлення #{order.Id} відхилено.");\
+            Console.WriteLine($"[БАН] Клієнта {order.Customer.Name} забанено! Замовлення #{order.Id} відхилено.");
             _logger.Warning($"Замовлення #{order.Id} відхилено: клієнт {order.Customer.Name} у бані.");
             RejectedOrders++;
             return false;
