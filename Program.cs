@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using Microsoft.Extensions.DependencyInjection;
+
 
 class Program
 {
@@ -60,7 +62,7 @@ static void Run(CoffeeShop shop)
 
         shop.ShowQueue();
 
-        while (shop.OrdersQueue.Count > 0)
+        while (shop.PendingOrders > 0)
         {
             Order done = shop.PrepareNext();
             shop.Pay(done, 100);

@@ -83,6 +83,8 @@ public class CoffeeShop
     {
          if (order == null)
             throw new ArgumentNullException(nameof(order));
+        
+        List<string> unknown = new List<string>();
 
         if (IsBanned(order.Customer))
         {
@@ -102,7 +104,6 @@ public class CoffeeShop
         }
 
         
-        List<string> unknown = new List<string>();
         foreach (string itemName in order.Items)
         {
             if (FindMenuItem(itemName) == null)
@@ -119,7 +120,7 @@ public class CoffeeShop
         }
 
         
-        -ordersQueue.Enqueue(order);
+        _ordersQueue.Enqueue(order);
         _logger.Info($"Замовлення #{order.Id} прийнято.");
         Console.WriteLine($"[ПРИЙНЯТО] {order.GetSummary()}");
         return true;
@@ -128,7 +129,7 @@ public class CoffeeShop
     
     public void ShowQueue()
     {
-        Console.WriteLine($"\n=== ЧЕРГА ЗАМОВЛЕНЬ ({OrdersQueue.Count}) ===");
+        Console.WriteLine($"\n=== ЧЕРГА ЗАМОВЛЕНЬ ({_ordersQueue.Count}) ===");
         if (_ordersQueue.Count == 0)
         {
             Console.WriteLine("Черга порожня.");
@@ -148,10 +149,7 @@ public class CoffeeShop
         int sum = 0;
         foreach (string itemName in order.Items)
         {
-            MenuItem item = FindMenuItem(itemName);
-            if (item == null)
-                throw new InvalidOrderException($"Позиції '{itemName}' немає в меню.");
-            sum += item.Price;
+          sum += FindMenuItem(itemName).Price;
         }
         return sum;
     }
@@ -240,7 +238,7 @@ public class CoffeeShop
             return false;
         }
         
-        order.IsPaid = true;
+        order.MarkPaid();
         TotalRevenue += order.FinalSum;
         CompletedOrders++;
     
