@@ -30,7 +30,7 @@ class Program
 
         shop.ShowQueue();
 
-        while (shop.OrdersQueue.Count > 0)
+        while (shop.PendingOrders > 0)
         {
             Order done = shop.PrepareNext();
             shop.Pay(done, 100);
