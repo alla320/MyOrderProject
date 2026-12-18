@@ -1,17 +1,33 @@
-public class Employee
+public abstract class Employee : Person 
 {
-    public string Name { get; set; }
-    public string Position { get; set; }
-    public int OrdersDone { get; set; }
-
-    public Employee(string name, string position)
+    public abstract string Position { get; }
+    public int OrdersDone { get; private set; }
+    
+    protected Employee(string name) : base(name)
     {
-        Name = name;
-        Position = position;
     }
 
-    public string GetBadge()
+    public void RegisterDone()
+    {
+        OrdersDone++;
+    }
+
+    public virtual string GetBadge()
     {
         return $"{Position}: {Name}";
+    }
+}
+ public override string GetInfo()
+    {
+        return GetBadge();
+    }
+}
+
+public class Barista : Employee
+{
+    public override string Position => "Бариста";
+
+    public Barista(string name) : base(name)
+    {
     }
 }
