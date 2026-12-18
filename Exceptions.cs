@@ -1,6 +1,5 @@
 using System;
 
-// Обробка помилок: власні типи винятків
 public class CoffeeShopException : Exception
 {
     public CoffeeShopException(string message) : base(message) { }
