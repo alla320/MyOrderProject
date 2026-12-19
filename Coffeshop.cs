@@ -25,8 +25,8 @@ public class CoffeeShop
         _bannedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Хейтер" };
         _employees = new List<Employee>
         {
-            new Employee("Армян", "Бариста"),
-            new Employee("Саша", "Бариста")
+           new Barista("Армян"),
+           new Barista("Саша")
         };
     }
 
@@ -99,7 +99,7 @@ public class CoffeeShop
         }
 
         
-        -ordersQueue.Enqueue(order);
+        _ordersQueue.Enqueue(order);
         Console.WriteLine($"[ПРИЙНЯТО] {order.GetSummary()}");
         return true;
     }
@@ -107,7 +107,7 @@ public class CoffeeShop
     
     public void ShowQueue()
     {
-        Console.WriteLine($"\n=== ЧЕРГА ЗАМОВЛЕНЬ ({OrdersQueue.Count}) ===");
+        Console.WriteLine($"\n=== ЧЕРГА ЗАМОВЛЕНЬ ({_ordersQueue.Count}) ===");
         if (_ordersQueue.Count == 0)
         {
             Console.WriteLine("Черга порожня.");
@@ -165,8 +165,8 @@ public class CoffeeShop
         current.ApplyPricing(total, CalculateDiscount(current, total));
         
         Employee barista = GetNextBarista();
-        barista.OrdersDone++;
-        current.BaristaName = barista.Name;
+        barista.RegisterDone();
+        current.AssignBarista(barista.Name);
         PrintReceipt(current);
         return current;
     }
