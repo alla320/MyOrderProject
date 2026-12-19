@@ -207,7 +207,7 @@ public class CoffeeShop
             return false;
         }
         
-        order.IsPaid = true;
+        order.MarkPaid();        
         TotalRevenue += order.FinalSum;
         CompletedOrders++;
     
